@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rhodrhi 練琴房</title>
+<meta name="claude:search" content="廣東話音樂練習 app：每日結他即興計劃、指板動畫、唱名同和弦聽力訓練、鋼琴示範、節拍器同練習紀錄。冷灰紙色配藍色標記。Music practice hub, fretboard trainer, solfege drills.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+HK:wght@500;700;800&family=Schibsted+Grotesk:wght@500;700;800&display=swap">
+<style>
+/* Layout: one column, six views switched by a tab bar. Look matches Solfège Quiz: cool grey paper, blue pencil. */
+:root{--bg:#E8EDF0;--surface:#F8FAFB;--ink:#14212A;--muted:#566772;--line:#C8D2D8;--accent:#2B59D9;--good:#17804F;--bad:#C93A2E;--warm:#B86E00;
+--ui:'Schibsted Grotesk','Noto Sans HK',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E151A;--surface:#16212A;--ink:#E8EEF2;--muted:#93A4AF;--line:#2B3A45;--accent:#7EA3FF;--good:#4CC38A;--bad:#FF7B6B;--warm:#F0B14F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E151A;--surface:#16212A;--ink:#E8EEF2;--muted:#93A4AF;--line:#2B3A45;--accent:#7EA3FF;--good:#4CC38A;--bad:#FF7B6B;--warm:#F0B14F;color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ui);padding:16px 14px 60px}
+.wrap{max-width:760px;margin:auto}h1{font-size:26px;margin:0;font-weight:800}h2{font-size:19px;margin:22px 0 8px}h3{font-size:15.5px;margin:0 0 4px}
+p{margin:6px 0}ol,ul{margin:6px 0;padding-left:20px}.muted{color:var(--muted);font-size:13.5px}a{color:var(--accent)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 13px;font-weight:700;font-size:14px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select,input[type=text],input[type=date],textarea{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:15px;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0;min-width:0}
+nav{display:flex;gap:6px;overflow-x:auto;margin:10px 0;padding:8px 0;position:sticky;top:0;z-index:5;background:var(--bg)}button{min-height:42px}details summary{cursor:pointer;padding:4px 0}nav button{flex:none}
+.big{font:600 34px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Rhodrhi 練琴房</h1>
+<p class="muted">而家只主攻一樣：結他即興 solo。其他 tab 係工具庫，唔係今日功課。</p>
+<nav id="nav" aria-label="分頁"></nav>
+
+<style>.step.done{border-color:var(--good)}.step .sh{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start}.num{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 14px var(--mono)}.step.done .num{background:var(--good)}.step.done .stt{opacity:.55}.step .t{font:600 16px var(--mono);text-align:right}.side{display:grid;gap:6px;justify-items:end}#day{font-weight:700}</style>
+<section id="v-today">
+  <div class="row"><button id="dprev" aria-label="上一日">‹</button><select id="day" aria-label="第一階段第幾日"></select><button id="dnext" aria-label="下一日">›</button></div>
+  <p id="dayinfo" class="muted"></p>
+  <div id="quick" class="card" hidden></div>
+  <div id="steps"></div>
+  <button class="pri" id="nextday" hidden style="width:100%">今日完成，去下一日 →</button>
+  <style>.cdtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.cdbox{display:grid;gap:10px;text-align:center;padding:16px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.cdbox .row{justify-content:center}.cdn{font:600 12px var(--mono);color:var(--muted)}.cdq{font:700 30px/1.2 var(--mono)}.cdsub{font-weight:700}.cdfr{font:500 14px var(--mono);color:var(--muted)}.cdbox .pri{min-width:60%}</style>
+  <div id="cd">
+    <div class="cdtop"><span id="cdk" class="muted"></span><button id="cdDrone" aria-pressed="false">Drone</button></div>
+    <div id="cdbox" class="cdbox" aria-live="polite"></div>
+  </div>
+</section>
+
+<style>
+.neckwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+#neck{display:block;min-width:820px;width:100%;height:auto}
+#neck .str{stroke:var(--muted)}#neck .fr{stroke:var(--line);stroke-width:2}#neck .nut{stroke:var(--ink);stroke-width:5}
+#neck text{font:600 11px var(--mono);fill:var(--muted);text-anchor:middle}
+#neck .d circle{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}#neck .d text{fill:var(--ink)}
+#neck .d.la circle{fill:var(--ink)}#neck .d.la text{fill:var(--bg)}
+#neck .d.do circle{fill:var(--warm);stroke:var(--warm)}#neck .d.do text{fill:var(--bg)}
+#neck .d.tg circle{stroke:var(--good);stroke-width:5}
+#neck .d.on circle{fill:var(--accent);stroke:var(--accent);r:15px}#neck .d.on text{fill:var(--bg)}
+#neck .d.hide{opacity:0}
+#now{min-height:1.6em;font-weight:700}
+</style>
+<section id="v-neck" hidden>
+  <div class="row">
+    <label for="key">首歌 key</label><select id="key"></select>
+    <label for="box">箱</label><select id="box"><option value="auto">自動（跟計劃）</option><option value="1">Box 1</option><option value="2">Box 2</option><option value="4">Box 4</option><option value="12">Box 1 + 2</option></select>
+    <label for="lab">顯示</label><select id="lab"><option value="solfa">唱名</option><option value="note">音名</option><option value="none">淨係點</option></select>
+  </div>
+  <p class="muted" id="boxinfo"></p>
+  <div class="neckwrap" id="neckwrap"><svg id="neck" viewBox="0 0 900 230" role="img" aria-label="結他指板"></svg></div>
+  <p class="muted">上面係 1 弦（幼），下面係 6 弦。橙色 = do（major 回家音），黑色 = la（minor root），藍色 = 而家要彈。綠圈 = 目標音。</p>
+  <div class="row" id="modes">
+    <button data-m="scale" aria-pressed="true">上落行</button><button data-m="slide">過箱 slide</button><button data-m="call">聽完即彈</button><button data-m="chord">跟和弦落音</button>
+  </div>
+  <div class="row"><label for="bpm">速度</label><input type="range" id="bpm" min="40" max="140" value="60"><span id="bpmv" class="muted">60</span>
+    <label id="lenl" for="len">句長</label><select id="len"><option value="3">3 粒</option><option value="4">4 粒</option><option value="5">5 粒</option></select></div>
+  <div class="row"><button class="pri" id="play">開始</button><button id="stop">停</button><button id="again" hidden>再聽</button><button id="reveal" hidden>睇答案</button><button id="drone" aria-pressed="false">Drone</button><button id="blind" aria-pressed="false">唔睇指板</button></div>
+  <p id="now" aria-live="polite"></p>
+  <p class="muted" id="how"></p>
+
+  <details class="card"><summary><b>木結他即興：3 個方法</b></summary>
+  <div class="card"><h3>1. 先唱後彈（呢兩星期主力）</h3><p>開 Drone，唱 3 粒音，3 次內搵返出嚟。10 句中 5 句得先加到 4 粒。上面「聽完即彈」係同一件事，只係 app 出題。</p></div>
+  <div class="card"><h3>2. 落目標音（第 2 星期起加）</h3><p>「跟和弦落音」：每個 chord 隨便彈 2–3 粒，換 chord 嗰下停喺綠圈。V chord 嘅 3 度（ti）同 IV chord 嘅 root（fa）唔喺 pentatonic 入面，所以冇圈。</p></div>
+  <div class="card"><h3>3. 限節奏、限音（卡住先用）</h3><p>只准用 2 粒音彈 1 分鐘，靠長短同停頓整花款。一句彈完停兩拍。</p></div>
+  <p class="muted">木結他唔好靠推弦，弦硬、推唔上。用 slide、hammer-on、pull-off 做味道。想夾真伴奏：用電話錄自己掃 1 分鐘 chord 再播返。</p></details>
+</section>
+
+<section id="v-solfa" hidden>
+  <details class="card"><summary><b>A cappella：用 AI 標譜都會進步嘅做法</b></summary>
+  <ol><li>開 MP3 前，喺琴按 do，睇住唱名試唱第一句，再開 MP3 對。記低啱幾粒。</li><li>跟 MP3 學嗰陣用唱名唱，熟咗先換歌詞。改音時只係改一個名。</li><li>排練改音：問新唱名，諗佢係個 chord 第幾度，慢唱 3 次，錄低。</li></ol></details>
+  <details class="card"><summary><b>換算表：級數 + chord 度數 = 唱名</b></summary>
+  <div style="overflow-x:auto"><table style="border-collapse:collapse;font:500 14px var(--mono);width:100%"><tr><th></th><th>1</th><th>3</th><th>5</th><th>7</th><th>9</th></tr><tr><th>I</th><td>do</td><td>mi</td><td>so</td><td>ti</td><td>re</td></tr><tr><th>IV</th><td>fa</td><td>la</td><td>do</td><td>mi</td><td>so</td></tr><tr><th>V</th><td>so</td><td>ti</td><td>re</td><td>fa</td><td>la</td></tr><tr><th>vi</th><td>la</td><td>do</td><td>mi</td><td>so</td><td>ti</td></tr></table></div>
+  <p class="muted">例：聽到 IV 嘅 maj7 色，最頂嗰粒就係 mi。</p></details>
+
+  <h2>用你嘅和弦耳練唱名</h2>
+  <div class="card"><h3>A. 和弦入面係邊三個唱名</h3><p class="muted">先聽 I 定 key，再聽題目 chord。自己認係邊個 chord，用唱名由低到高唱佢三粒音，先撳答案。8/10 先加 ii、iii。</p>
+    <div class="row"><select id="cset" aria-label="和弦範圍"><option value="4">I IV V vi</option><option value="6">I ii iii IV V vi</option></select><button class="pri" id="cq">出題</button><button id="cr">再聽</button><button id="ca">答案</button><span id="cscore" class="muted" style="font:600 16px var(--mono)"></span></div>
+    <div class="big" id="cout">—</div><p id="cans" aria-live="polite"></p><div class="row" id="cself" hidden><span>chord 同唱名都啱？</span><button class="pri" data-cs="1">啱</button><button data-cs="0">錯</button></div></div>
+  <div class="card"><h3>B. 和弦上面嗰粒係邊個音</h3><p class="muted">先聽 chord，再聽一粒音。先聽 I 定 key，再聽題目 chord 同一粒音。答之前用唱名唱出嚟，再撳。7/10 先升級。</p>
+    <div class="row"><select id="nlv" aria-label="難度"><option value="1">1：只有 I，do mi so</option><option value="2">2：I IV V vi，chord 入面嘅音</option><option value="3">3：加 passing note</option><option value="4">4：每題換 key</option></select></div>
+    <div class="row"><button class="pri" id="nq">出題</button><button id="nr">再聽</button><span id="nscore" class="muted"></span></div><div class="row" id="nopts"></div><p id="nans" aria-live="polite"></p></div>
+  <div class="card"><h3>C. 睇五線譜</h3><p>三度疊音、Find do、旋律轉唱名喺你原本個 app：<a href="https://claude.ai/artifact/4b3ha9i7jbgaDkg85KjEdP" target="_blank" rel="noopener">開 Solfège Quiz</a>。睇譜時成組認：線線線或者間間間 = 一個 chord 嘅形，即係 A 嗰三個唱名。</p></div>
+</section>
+
+<style>#kb{display:block;width:100%;height:auto}#kb .w{fill:#fff;stroke:#445}#kb .b{fill:#222}#kb .on{fill:#2B59D9}</style>
+<section id="v-all" hidden>
+  <p class="muted">工具庫，唔係每日功課。</p>
+  <h2>鋼琴示範</h2>
+  <div class="card"><svg id="kb" viewBox="0 0 580 110" role="img" aria-label="琴鍵示範"></svg>
+    <div class="row"><button data-p="shell">左手 jazz shell（ii–V–I）</button><button data-p="run">結尾上行跑句</button><button data-p="oct">右手八度</button></div>
+    <p id="ptext" aria-live="polite">揀一個示範。</p></div>
+<h2>聽力同節拍</h2>
+  <div class="card"><h3>聽力：sus2 定 sus4</h3><p class="muted">答完會解決返去 major：sus4 向下行半步，sus2 向上行全步。</p>
+    <div class="row"><button class="pri" id="sq">出題</button><button data-s="2">sus2</button><button data-s="4">sus4</button><button data-s="0">major</button><span id="sscore" class="muted"></span></div><p id="sans" aria-live="polite"></p></div>
+  <div class="card"><h3>節拍器</h3><div class="row"><input type="range" id="mbpm" min="40" max="180" value="60" aria-label="節拍器速度"><span id="mbpmv" class="big">60</span><button id="metro" aria-pressed="false">開／停</button></div></div>
+  <div id="lib"></div>
+</section>
+
+<section id="v-log" hidden>
+  <div class="card">
+    <div class="row"><input type="date" id="ld" aria-label="日期"><select id="la" aria-label="範疇"><option>結他 solo</option><option>鋼琴</option><option>A cappella 視唱</option><option>其他</option></select></div>
+    <div class="row"><input type="text" id="lw" style="width:100%" placeholder="練咗咩（例：Day 1，Am）" aria-label="練咗咩"></div>
+    <div class="row"><input type="text" id="lf" style="width:100%" placeholder="進展／發現（例：先唱後彈 4/10 句）" aria-label="進展"></div>
+    <div class="row"><button class="pri" id="lsave">儲存</button><button id="lcopy">複製最近 7 條</button><span id="lmsg" class="muted" aria-live="polite"></span></div>
+  </div>
+  <div id="llist"></div>
+</section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+
+/* audio */
+let AC,voices=[];
+function ac(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function pluck(m,t,dur=1.2,vol=.5){const a=ac(),sr=a.sampleRate,n=Math.floor(sr*dur),p=Math.round(sr/(440*2**((m-69)/12))),b=a.createBuffer(1,n,sr),d=b.getChannelData(0);
+  for(let i=0;i<p;i++)d[i]=Math.random()*2-1;for(let i=p;i<n;i++)d[i]=.498*(d[i-p]+d[i-p+1]);
+  const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(g).connect(a.destination);s.start(t);voices.push(s)}
+function click(t,hi,tr){const a=ac(),o=a.createOscillator(),g=a.createGain();o.frequency.value=hi?1500:1000;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.06);if(tr)voices.push(o)}
+const chordPlay=(ms,t,d=1.6)=>ms.forEach((m,i)=>pluck(m,t+i*.025,d,.28));
+/* piano samples (Salamander Grand via tonejs-instruments), shipped with the page */
+const PS={};
+(()=>{let a;try{a=AC=AC||new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+  const P={C:0,Ds:3,Fs:6,A:9},jobs=[];for(let o=2;o<=6;o++)for(const n in P)jobs.push(fetch(`piano/${n}${o}.mp3`).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(buf=>{PS[12*(o+1)+P[n]]=buf}).catch(()=>{}));
+  Promise.all(jobs)})();
+function piano(m,t,dur=1.5,vol=.55){const ks=Object.keys(PS).map(Number);if(!ks.length)return pluck(m,t,dur,vol);
+  const k=ks.reduce((x,y)=>Math.abs(y-m)<Math.abs(x-m)?y:x),a=ac(),s=a.createBufferSource(),g=a.createGain();s.buffer=PS[k];s.playbackRate.value=2**((m-k)/12);
+  g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+dur);g.gain.exponentialRampToValueAtTime(.001,t+dur+.4);s.connect(g).connect(a.destination);s.start(t);s.stop(t+dur+.5);voices.push(s)}
+const pianoChord=(ms,t,d=1.6)=>ms.forEach((m,i)=>piano(m,t+i*.012,d,.35));
+
+/* theory */
+const KEYN=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],MINN=['A','B♭','B','C','C♯','D','D♯','E','F','F♯','G','G♯'];
+const NN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],SOL={0:'do',2:'re',4:'mi',5:'fa',7:'so',9:'la',11:'ti'},OPEN=[40,45,50,55,59,64];
+const OFF={1:[[0,3],[0,2],[0,2],[0,2],[0,3],[0,3]],2:[[3,5],[2,5],[2,5],[2,4],[3,5],[3,5]],4:[[7,10],[7,10],[7,9],[7,9],[8,10],[7,10]]};
+const planBox=k=>k<=3?1:k<=7?4:2;
+function base(k,box){const r6=((k+9)%12-4+12)%12,mo=Math.min(...OFF[box].flat());let b=r6;while(b+mo<2)b+=12;while(b+mo>13)b-=12;return b}
+function boxNotes(k,box){
+  const boxes=box===12?[1,2]:[box],b=base(k,boxes[0]),seen={},out=[];
+  boxes.forEach(x=>OFF[x].forEach((pair,s)=>pair.forEach(o=>{const f=b+o,id=s+'-'+f;if(seen[id])return;seen[id]=1;const m=OPEN[s]+f;out.push({id,s,f,m,rel:((m-k)%12+12)%12})})));
+  return out.sort((a,z)=>a.m-z.m||a.s-z.s)}
+
+/* fretboard */
+const NK={k:store.get('key',0),notes:[],mode:'scale',timers:[],phrase:[]};
+const FX=f=>f===0?24:40+(f-.5)*50,SY=s=>30+(5-s)*32;
+function curBox(){const v=$('#box').value;return v==='auto'?planBox(NK.k):+v}
+function drawNeck(){
+  let box=curBox();if(NK.mode==='slide')box=12;
+  NK.notes=boxNotes(NK.k,box);
+  let h='';
+  for(let s=0;s<6;s++)h+=`<line class="str" x1="40" x2="890" y1="${SY(s)}" y2="${SY(s)}" stroke-width="${2.4-s*.3}"/>`;
+  for(let f=0;f<=17;f++)h+=`<line class="${f?'fr':'nut'}" x1="${40+f*50}" x2="${40+f*50}" y1="30" y2="190"/>`;
+  [3,5,7,9,12,15,17].forEach(f=>h+=`<text x="${FX(f)}" y="222">${f}</text>`);
+  const lab=$('#lab').value;
+  NK.notes.forEach(n=>{const c=n.rel===0?'do':n.rel===9?'la':'';const t=lab==='solfa'?SOL[n.rel]:lab==='note'?NN[n.m%12]:'';
+    h+=`<g class="d ${c}" id="n${n.id}"><circle cx="${FX(n.f)}" cy="${SY(n.s)}" r="12.5"/><text x="${FX(n.f)}" y="${SY(n.s)+4}">${t}</text></g>`});
+  $('#neck').innerHTML=h;
+  const lo=Math.min(...NK.notes.map(n=>n.f)),hi=Math.max(...NK.notes.map(n=>n.f));
+  $('#boxinfo').textContent=`${KEYN[NK.k]} key → ${MINN[NK.k]} minor pentatonic，${box===12?'Box 1 + 2':'Box '+box}，${lo}–${hi} 格`+(hi>12?'。超過 12 格，木結他唔順手，改用自動。':'');
+  const w=$('#neckwrap');w.scrollLeft=Math.max(0,(FX(lo)-60)/900*$('#neck').getBoundingClientRect().width);
+  applyBlind();
+}
+const dot=id=>document.getElementById('n'+id);
+function applyBlind(){const h=$('#blind').getAttribute('aria-pressed')==='true'||NK.mode==='call';$$('#neck .d').forEach(g=>g.classList.toggle('hide',h))}
+function light(n,ms){const g=dot(n.id);if(!g)return;g.classList.remove('hide');g.classList.add('on');NK.timers.push(setTimeout(()=>{g.classList.remove('on');if($('#blind').getAttribute('aria-pressed')==='true'||NK.mode==='call')g.classList.add('hide')},ms))}
+function stopAll(){NK.timers.forEach(clearTimeout);NK.timers=[];voices.forEach(v=>{try{v.stop()}catch(e){}});voices=[];$$('#neck .d').forEach(g=>g.classList.remove('on','tg'));applyBlind()}
+const later=(fn,sec)=>NK.timers.push(setTimeout(fn,sec*1000));
+function playSeq(seq,show,done){const beat=60/+$('#bpm').value,t0=ac().currentTime+.08;
+  seq.forEach((n,i)=>{pluck(n.m,t0+i*beat,Math.max(.7,beat*1.4));later(()=>{if(show)light(n,beat*900);$('#now').textContent=show?`${SOL[n.rel]}　${6-n.s} 弦 ${n.f} 格${n.slide?'（無名指 slide 上嚟）':''}`:'聽緊…'},i*beat)});
+  later(done,seq.length*beat+.2)}
+function slidePath(){const b=base(NK.k,1),P=[[0,0],[0,3],[1,0],[1,2],[2,0],[2,2],[3,0],[3,2],[3,4],[4,3],[4,5],[5,3],[5,5]];
+  const up=P.map(([s,o],i)=>{const f=b+o,m=OPEN[s]+f;return{id:s+'-'+f,s,f,m,rel:(m-NK.k+120)%12,slide:i===8}});
+  return up.concat(up.slice(0,-1).reverse().map(n=>({...n,slide:false})))}
+function makePhrase(){const N=NK.notes,len=+$('#len').value;let i=Math.floor(N.length/3+Math.random()*N.length/3);const out=[N[i]];
+  while(out.length<len){i=Math.min(N.length-1,Math.max(0,i+rnd([-2,-1,1,1,-1,2])));out.push(N[i])}return out}
+const CH=[{n:'I',r:0,q:4},{n:'V',r:7,q:4},{n:'vi',r:9,q:3},{n:'IV',r:5,q:4}];
+function chordLoop(){const beat=60/+$('#bpm').value,t0=ac().currentTime+.1;
+  CH.forEach((c,ci)=>{const root=48+(NK.k+c.r)%12,ms=[root,root+7,root+12,root+12+c.q];
+    for(let b=0;b<4;b++){const t=t0+(ci*4+b)*beat;chordPlay(ms,t,beat*1.1);click(t,b===0,1)}
+    later(()=>{const tg=[c.r%12,(c.r+c.q)%12];$$('#neck .d').forEach(g=>g.classList.remove('tg'));NK.notes.filter(n=>tg.includes(n.rel)).forEach(n=>{dot(n.id).classList.add('tg');dot(n.id).classList.remove('hide')});
+      $('#now').textContent=`${KEYN[(NK.k+c.r)%12]}${c.q===3?'m':''}（${c.n}）　落：${tg.filter(x=>[0,2,4,7,9].includes(x)).map(x=>SOL[x]).join(' 或 ')}`},ci*4*beat)});
+  later(chordLoop,16*beat-.1)}
+const HOW={scale:'一拍一粒，口同時唱唱名。撞到 do 停一停聽下「回家」感覺。',
+  slide:'由 6 弦上到 3 弦，無名指 slide 過 Box 2。聽唔出卡一下先算過。',
+  call:'指板收埋。聽完先唱返出嚟，再喺箱入面搵。3 次內搵中先撳「睇答案」對。',
+  chord:'4 個 chord 各 4 拍。每個 chord 彈 2–3 粒，換 chord 前一刻瞄準綠圈。彈中等聲。'};
+function setMode(m){stopAll();NK.mode=m;NK.phrase=[];$$('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  $('#how').textContent=HOW[m];$('#again').hidden=$('#reveal').hidden=m!=='call';$('#len').hidden=$('#lenl').hidden=m!=='call';$('#now').textContent='';drawNeck()}
+$$('#modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+function startPlay(){stopAll();
+  if(NK.mode==='scale'){const up=NK.notes;playSeq(up.concat(up.slice(0,-1).reverse()),true,()=>$('#now').textContent='完。再嚟一次試下唔睇指板。')}
+  else if(NK.mode==='slide')playSeq(slidePath(),true,()=>$('#now').textContent='完。停喺 root。');
+  else if(NK.mode==='chord')chordLoop();
+  else{NK.phrase=makePhrase();playSeq(NK.phrase,false,()=>$('#now').textContent='到你：唱，再彈。')}}
+$('#play').onclick=startPlay;$('#stop').onclick=()=>{stopAll();$('#now').textContent=''};
+$('#again').onclick=()=>{if(!NK.phrase.length)return startPlay();stopAll();playSeq(NK.phrase,false,()=>$('#now').textContent='到你。')};
+$('#reveal').onclick=()=>{if(!NK.phrase.length)return;stopAll();playSeq(NK.phrase,true,()=>$('#now').textContent=NK.phrase.map(n=>SOL[n.rel]).join(' – '))};
+$('#blind').onclick=e=>{e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true');applyBlind()};
+let drone=null;
+function stopDrone(){if(drone){drone.forEach(o=>o.stop());drone=null}$('#drone').setAttribute('aria-pressed','false');$('#cdDrone').setAttribute('aria-pressed','false')}
+$('#drone').onclick=()=>{if(drone)return stopDrone();const a=ac(),g=a.createGain(),r=45+(NK.k-45%12+12)%12;g.gain.value=.07;g.connect(a.destination);
+  drone=[r,r+7,r+12].map(m=>{const o=a.createOscillator();o.type='triangle';o.frequency.value=440*2**((m-69)/12);o.connect(g);o.start();return o});$('#drone').setAttribute('aria-pressed','true')};
+KEYN.forEach((k,i)=>$('#key').add(new Option(`${k}（${MINN[i]}m）`,i)));
+function setKey(k){NK.k=+k;$('#key').value=k;store.set('key',+k);stopAll();stopDrone();NK.phrase=[];drawNeck()}
+$('#key').onchange=e=>setKey(e.target.value);$('#box').onchange=$('#lab').onchange=()=>{stopAll();NK.phrase=[];drawNeck()};
+$('#bpm').oninput=e=>$('#bpmv').textContent=e.target.value;
+
+/* today: phase 1 plan */
+const dayKey=d=>d<=3?0:d<=5?9:d<=7?10:d<=10?4:d<=12?5:d===13?7:2;
+function steps(d){const k=dayKey(d);
+  if(d===14)return[2,4,9].map(x=>({t:`${KEYN[x]} key（${MINN[x]}m）即興，錄低`,min:2,d:'5 秒內擺啱位；全部喺 2–10 格；每段過箱 3 次以上（只有一個箱嘅 key 唔計）；最後一粒停喺 root。',k:x,m:'chord'}));
+  const w2=d>7;return[
+   {t:'熱身：Box 1 上落',min:3,d:'節拍器 60，一拍一音。',k,m:'scale',b:'1'},
+   {t:w2?'Box 4 形狀':'Box 2 形狀',min:5,d:(d>=4&&!w2?'一拍兩音。':'')+'上落 3 次，最後一次唔睇指板。撞到 root 唱「la」。',k,m:'scale',b:w2?'4':'2'},
+   w2?{t:'同位換 key',min:5,d:'手唔郁，停喺 4–7 格：Box 4 彈 C♯m（E key），再用 Box 2 彈 F♯m（A key），交替。',k:4,m:'scale',b:'4'}:{t:'過箱 slide',min:5,d:'3 弦 slide 過 Box 2，來回，每輪停喺 root。',k,m:'slide',b:'12'},
+   {t:'唱名 × 結他',min:8,d:'10 題，跟住下面一步步撳。',cd:true},
+   {t:'即興，錄低',min:2,d:w2?'唔准上 10 格。':'頭 1 分鐘只用 Box 2，第 2 分鐘兩個箱。',k,m:'chord',b:w2?'4':'12'}]}
+let tick=null,tickI=null;
+function stopTick(){clearInterval(tick);tick=null;const b=tickI!==null&&$(`[data-timer="${tickI}"]`);if(b)b.textContent='計時';tickI=null}
+function dayStatus(){const d=+$('#day').value,S=steps(d),done=store.get('done-'+d,[]),n=S.filter((_,i)=>done[i]).length,k=dayKey(d);
+  $('#dayinfo').textContent=(d===14?'測試日：Bm、C♯m、F♯m':`${KEYN[k]} key（${MINN[k]}m）· 約 ${S.reduce((a,x)=>a+x.min,0)} 分鐘`)+` · 完成 ${n}/${S.length}`;
+  $('#nextday').hidden=!(n===S.length&&d<14)}
+function renderToday(){stopTick();const cd=$('#cd');$('#v-today').append(cd);
+  const d=+$('#day').value;store.set('day',d);const done=store.get('done-'+d,[]),S=steps(d);
+  $('#steps').innerHTML=S.map((s,i)=>`<div class="card step ${done[i]?'done':''}" id="st${i}"><div class="sh"><span class="num">${i+1}</span><div class="stt"><h3>${s.t}</h3><p class="muted">${s.d}</p></div><div class="side"><div class="t" id="t${i}">${s.min}:00</div><button data-timer="${i}">計時</button></div></div><div class="slot"></div><div class="row">${s.cd?'':`<button data-go="${i}">開指板</button>`}<button data-done="${i}" aria-pressed="${!!done[i]}">${done[i]?'✓ 做完':'做完'}</button></div></div>`).join('');
+  const ci=S.findIndex(x=>x.cd);if(ci>=0)$('#st'+ci+' .slot').append(cd);
+  $$('[data-go]').forEach(b=>b.onclick=()=>{const s=S[b.dataset.go];location.hash='neck';show();$('#box').value=s.b||'auto';setKey(s.k);setMode(s.m)});
+  $$('[data-done]').forEach(b=>b.onclick=()=>{const i=b.dataset.done,a=store.get('done-'+d,[]);a[i]=!a[i];store.set('done-'+d,a);$('#st'+i).classList.toggle('done',!!a[i]);b.setAttribute('aria-pressed',!!a[i]);b.textContent=a[i]?'✓ 做完':'做完';dayStatus()});
+  $$('[data-timer]').forEach(b=>b.onclick=()=>{const i=b.dataset.timer,same=tickI===i;stopTick();if(same)return;tickI=i;b.textContent='停';const end=Date.now()+S[i].min*60000;ac();
+    tick=setInterval(()=>{const r=Math.max(0,Math.round((end-Date.now())/1000));$('#t'+i).textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');if(!r){stopTick();[0,.2,.4].forEach(x=>click(ac().currentTime+x,true))}},250)});
+  cdRender();dayStatus();
+  const q=$('#quick');q.hidden=!(d>7&&d<14);
+  if(!q.hidden){q.innerHTML='<h3>熱身前：定位快問（1 分鐘）</h3><p class="muted">5 秒內講出邊條弦、第幾格、邊個箱，再擺隻手。</p><div class="row"><button id="qq">出 key</button><button id="qa">答案</button><span class="big" id="qk" style="font-size:22px">—</span></div><p id="qans"></p>';
+    let x=null;$('#qq').onclick=()=>{x=Math.floor(Math.random()*12);$('#qk').textContent=KEYN[x]+' key';$('#qans').textContent=''};
+    $('#qa').onclick=()=>{if(x===null)return;const bx=planBox(x),str={1:6,4:5,2:4}[bx],pc=(x+9)%12;let f=(pc-OPEN[6-str]%12+12)%12;const lo=Math.min(...boxNotes(x,bx).map(n=>n.f));while(f<lo)f+=12;$('#qans').textContent=`${MINN[x]}m：${str} 弦 ${f} 格，Box ${bx}`}}}
+for(let i=1;i<=14;i++)$('#day').add(new Option('第一階段 Day '+i,i));$('#day').value=store.get('day',1);$('#day').onchange=renderToday;
+const goDay=n=>{const d=Math.min(14,Math.max(1,+$('#day').value+n));$('#day').value=d;renderToday();scrollTo(0,0)};
+$('#dprev').onclick=()=>goDay(-1);$('#dnext').onclick=()=>goDay(1);$('#nextday').onclick=()=>goDay(1);
+
+/* solfa x guitar drill: one question at a time */
+const SN=[0,2,4,7,9];let CD={i:0,a:0,b:0,st:'start',q:null};
+const cdDay=()=>+$('#day').value,cdKey=()=>dayKey(cdDay()),cdBox=()=>cdDay()>7?4:12;
+function cdPhrase(){let i=Math.floor(Math.random()*5);const o=[SN[i]];while(o.length<3){const j=Math.min(4,Math.max(0,i+rnd([-2,-1,1,2])));if(j!==i){i=j;o.push(SN[i])}}return o}
+function cdQ(){const chord=CD.i>=5,N=boxNotes(cdKey(),cdBox());let rels,name=null;
+  if(chord){name=rnd(['I','vi']);rels=DEG[name].map(x=>x%12)}else rels=cdPhrase();
+  let prev=N[Math.floor(N.length*(chord?.25:.45))].m;const notes=rels.map(r=>{const c=N.filter(n=>n.rel===r&&(!chord||n.m>=prev)).sort((x,y)=>Math.abs(x.m-prev)-Math.abs(y.m-prev))[0]||N.find(n=>n.rel===r);prev=c.m;return c});
+  return{chord,name,rels,notes}}
+const cdDo=()=>pluck(48+cdKey(),ac().currentTime+.05,1.4,.5);
+const cdChord=()=>chordPlay(CD.q.notes.map(n=>n.m),ac().currentTime+.05,2.2);
+const cdAns=()=>{stopAll();const t=ac().currentTime+.1;CD.q.notes.forEach((n,i)=>pluck(n.m,t+i*.7,1.1))};
+const sol=q=>q.rels.map(r=>SOL[r]).join(' – ');
+function cdDroneOn(on){if(!!drone!==on){if(on&&NK.k!==cdKey())setKey(cdKey());$('#drone').onclick()}$('#cdDrone').setAttribute('aria-pressed',!!drone)}
+function cdShow(){const q=CD.q,B=$('#cdbox'),n=`<div class="cdn">第 ${CD.i+1} / 10 題${q&&q.chord?'（和弦題）':''}</div>`;let h='';
+  if(CD.st==='start')h=`<div class="cdsub">10 題，約 8 分鐘</div><p class="muted">每題：睇／聽 → 用唱名唱 → 結他彈返 → 對答案。<br>頭 5 題睇唱名，後 5 題聽和弦。</p><button class="pri" data-c="go">開始（會開 Drone）</button>`;
+  else if(CD.st==='sing')h=n+(q.chord?`<div class="cdq">I 定 vi？</div><div class="cdsub">由低到高，用唱名唱佢三粒音</div><div class="row"><button data-c="ch">再聽 chord</button><button class="pri" data-c="sung">唱完，去彈 →</button></div>`
+    :`<div class="cdq">${sol(q)}</div><div class="cdsub">用唱名唱出嚟</div><div class="row"><button data-c="do">聽 do</button><button class="pri" data-c="sung">唱完，去彈 →</button></div>`);
+  else if(CD.st==='play')h=n+`<div class="cdq">${q.chord?'🎸':sol(q)}</div><div class="cdsub">喺結他彈返出嚟，最多試 3 次</div><button class="pri" data-c="chk">彈完，對答案 →</button>`;
+  else if(CD.st==='c1'||CD.st==='c2')h=n+`<div class="cdq">${q.chord?q.name+'：':''}${sol(q)}</div><div class="cdfr">${q.notes.map(x=>`${6-x.s} 弦 ${x.f} 格`).join('　')}</div><button data-c="ans">再聽答案</button>`
+    +(CD.st==='c1'?`<div class="cdsub">你唱嘅唱名啱唔啱？</div><div class="row"><button class="pri" data-c="a1">啱</button><button data-c="a0">錯</button></div>`:`<div class="cdsub">3 次內彈中未？</div><div class="row"><button class="pri" data-c="b1">中</button><button data-c="b0">唔中</button></div>`);
+  else h=`<div class="cdsub">做完 10 題</div><div class="cdq">唱名 ${CD.a}/10　彈中 ${CD.b}/10</div><p>${CD.a>=7&&CD.b>=7?'兩樣都 7/10 或以上：下次改做 4 粒音（話我知，我幫你加）。':'未到 7/10，下次照做 3 粒。'}</p><div class="row"><button class="pri" data-c="log">寫入紀錄</button><button data-c="again">再做 10 題</button></div><p class="muted" id="cdmsg"></p>`;
+  B.innerHTML=h;
+  B.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>cdAct(b.dataset.c))}
+function next(){CD.i++;if(CD.i>=10){CD.st='end';return cdShow()}CD.q=cdQ();CD.st='sing';cdShow();if(CD.q.chord)cdChord()}
+async function cdAct(c){
+  if(c==='go'||c==='again'){CD={i:-1,a:0,b:0,st:'sing',q:null};cdDroneOn(true);return next()}
+  if(c==='do')return cdDo();if(c==='ch')return cdChord();if(c==='ans')return cdAns();
+  if(c==='sung'){CD.st='play';return cdShow()}
+  if(c==='chk'){CD.st='c1';cdShow();return cdAns()}
+  if(c[0]==='a'){CD.a+=+c[1];CD.st='c2';return cdShow()}
+  if(c[0]==='b'){CD.b+=+c[1];return next()}
+  if(c==='log'){const t=await addLog({id:'l'+Date.now(),ts:Date.now(),date:today(),area:'結他 solo',what:`Day ${cdDay()}，${KEYN[cdKey()]} key，唱名 × 結他`,found:`唱名 ${CD.a}/10，彈中 ${CD.b}/10`});$('#cdmsg').textContent=t}}
+function cdRender(){const d=cdDay(),k=cdKey();$('#cd').hidden=d===14;$('#cdk').textContent=`do = ${KEYN[k]}，la = ${MINN[k]}（${cdBox()===4?'Box 4':'Box 1 + 2'}）`;CD={i:0,a:0,b:0,st:'start',q:null};cdShow()}
+$('#cdDrone').onclick=()=>cdDroneOn(!drone);
+
+/* solfa drills */
+const DEG={I:[0,4,7],ii:[2,5,9],iii:[4,7,11],IV:[5,9,12],V:[7,11,14],vi:[9,12,16]};
+let cur=null,cs=[0,0];
+$$('[data-cs]').forEach(b=>b.onclick=()=>{if(!cur||cur.judged)return;cur.judged=true;cs[0]+=+b.dataset.cs;cs[1]++;$('#cself').hidden=true;
+  $('#cscore').textContent=`${cs[0]} / ${cs[1]}`+(cs[1]>=10&&cs[0]/cs[1]>=.8&&$('#cset').value==='4'?'　夠 8 成，可以揀 I ii iii IV V vi':'')});
+$('#cset').onchange=()=>{cs=[0,0];$('#cscore').textContent=''};
+$('#cq').onclick=()=>{const names=$('#cset').value==='4'?['I','IV','V','vi']:Object.keys(DEG),n=rnd(names),k=cur&&Math.random()<.7?cur.k:Math.floor(Math.random()*12);cur={n,k,judged:false};$('#cself').hidden=true;
+  const t=ac().currentTime+.05;pianoChord(DEG.I.map(x=>48+k+x),t,1.2);pianoChord(DEG[n].map(x=>48+k+x),t+1.4,2);$('#cout').textContent=`${KEYN[k]} key：？`;$('#cans').textContent='係邊個 chord？唱出佢三個唱名。'};
+$('#cr').onclick=()=>{if(!cur)return;const t=ac().currentTime+.05;pianoChord(DEG.I.map(x=>48+cur.k+x),t,1.2);pianoChord(DEG[cur.n].map(x=>48+cur.k+x),t+1.4,2)};
+$('#ca').onclick=()=>{if(!cur)return;if(!cur.judged)$('#cself').hidden=false;$('#cout').textContent=`${KEYN[cur.k]} key：${cur.n}`;$('#cans').textContent=DEG[cur.n].map(x=>SOL[x%12]).join(' – ');const t=ac().currentTime+.05;DEG[cur.n].forEach((x,i)=>piano(48+cur.k+x,t+i*.6,1.1))};
+let nq=null,ns=[0,0];
+const NLV=()=>+$('#nlv').value;
+function nOpts(){const lv=NLV(),o=lv===1?[0,4,7]:[0,2,4,5,7,9,11];$('#nopts').innerHTML='';
+  o.forEach(d=>{const b=document.createElement('button');b.textContent=SOL[d];b.onclick=()=>nAns(d);$('#nopts').append(b)})}
+function playNQ(){const t=ac().currentTime+.05,k=nq.k,ctx=nq.c!=='I';if(ctx)pianoChord(DEG.I.map(x=>48+k+x),t,1);const t2=t+(ctx?1.3:0);pianoChord(DEG[nq.c].map(x=>48+k+x),t2,1.8);piano(60+k+nq.d,t2+1.3,1.5,.6)}
+$('#nq').onclick=()=>{const lv=NLV(),c=lv===1?'I':rnd(['I','IV','V','vi']),tones=DEG[c].map(x=>x%12);
+  nq={c,k:lv===4?Math.floor(Math.random()*12):0,d:lv>=3?rnd([0,2,4,5,7,9,11]):rnd(tones),done:false};playNQ();
+  $('#nans').textContent=(c==='I'?'I chord。':`先聽 I，再聽 ${c}。`)+'上面嗰粒係？先唱出嚟。'};
+$('#nr').onclick=()=>nq&&playNQ();
+$('#nlv').onchange=()=>{ns=[0,0];$('#nscore').textContent='';$('#nans').textContent='';nq=null;nOpts()};
+function nAns(d){if(!nq||nq.done)return;nq.done=true;const ok=d===nq.d;ns[0]+=ok;ns[1]++;const deg={0:'root',3:'3 度',4:'3 度',7:'5 度'};
+  const iv=((nq.d-DEG[nq.c][0])%12+12)%12,inC=DEG[nq.c].some(x=>x%12===nq.d);
+  $('#nans').textContent=(ok?'啱。':'錯。')+`係 ${SOL[nq.d]}`+(inC?`，${nq.c} 嘅 ${deg[iv]}。`:'，passing note。');$('#nscore').textContent=ns[0]+' / '+ns[1];
+  piano(60+nq.k+nq.d,ac().currentTime+.05,1.2,.6)}
+nOpts();
+
+/* sus drill */
+let sq=null,ss=[0,0];
+$('#sq').onclick=()=>{sq={k:48+Math.floor(Math.random()*12),t:rnd([2,4,0]),done:false};pianoChord([sq.k,sq.k+7,sq.k+12,sq.k+12+(sq.t===2?2:sq.t===4?5:4)],ac().currentTime+.05,2);$('#sans').textContent='聽…'};
+$$('[data-s]').forEach(b=>b.onclick=()=>{if(!sq||sq.done)return;sq.done=true;const ok=+b.dataset.s===sq.t;ss[0]+=ok;ss[1]++;$('#sscore').textContent=ss[0]+' / '+ss[1];
+  $('#sans').textContent=(ok?'啱：':'錯，係 ')+(sq.t?'sus'+sq.t:'major');pianoChord([sq.k,sq.k+7,sq.k+12,sq.k+16],ac().currentTime+.1,1.6)});
+
+/* metronome */
+let met=null;
+function stopMet(){clearInterval(met);met=null;$('#metro').setAttribute('aria-pressed','false')}
+function startMet(){stopMet();let next=ac().currentTime+.05,i=0;met=setInterval(()=>{while(next<ac().currentTime+.12){click(next,i%4===0);next+=60/+$('#mbpm').value;i++}},25);$('#metro').setAttribute('aria-pressed','true')}
+$('#metro').onclick=()=>met?stopMet():startMet();$('#mbpm').oninput=e=>$('#mbpmv').textContent=e.target.value;
+
+/* piano */
+const WH=[0,2,4,5,7,9,11],isB=m=>!WH.includes(m%12);
+(function(){let w=0,wh='',bl='';for(let m=36;m<=84;m++){if(!isB(m)){wh+=`<rect class="w" id="k${m}" x="${w*20}" y="0" width="20" height="108"/>`;w++}else bl+=`<rect class="b" id="k${m}" x="${w*20-6}" y="0" width="12" height="66"/>`}$('#kb').innerHTML=wh+bl})();
+let pt=[];
+const PD={shell:{gap:1.4,seq:[[50,60],[43,59],[48,59]],text:'C key：Dm7（D+C）→ G7（G+B）→ Cmaj7（C+B）。左手只彈兩粒。慢速 60，每 chord 4 拍；順咗搬去 F 同 B♭。過關：換 chord 唔使望手。'},
+ run:{gap:.22,seq:[48,50,52,55,57,60,62,64,67,69,72,74,76,79,81,84].map(m=>[m]),text:'C major pentatonic。分組：1-2-3｜1-2｜轉指。先分手感：每組當一個動作，由 60 一拍一組開始。過關：連續 3 次冇甩，先加 5 BPM。'},
+ oct:{gap:.7,seq:[[60,72],[64,76],[67,79],[64,76],[69,81],[67,79],[60,72]],text:'手腕鬆，前臂帶落去，每下之後即刻放鬆。左手只彈 root。手腕一緊就停手甩一甩，唔好頂硬上；痛就收工。'}};
+$$('[data-p]').forEach(b=>b.onclick=()=>{pt.forEach(clearTimeout);pt=[];$$('#kb .on').forEach(e=>e.classList.remove('on'));const p=PD[b.dataset.p],t=ac().currentTime+.05;$('#ptext').textContent=p.text;
+  p.seq.forEach((c,i)=>{c.forEach(m=>piano(m,t+i*p.gap,Math.max(.6,p.gap*1.3),.4));pt.push(setTimeout(()=>{$$('#kb .on').forEach(e=>e.classList.remove('on'));c.forEach(m=>$('#k'+m).classList.add('on'))},i*p.gap*1000))})});
+
+/* library */
+const LIB={'結他':[['指板定位快問','1 分鐘','隨機 key，5 秒內擺手去 root。','10 條錯 1 條以內'],['抄一句 solo','10 分鐘','揀一首熟歌嘅 2 小節 lead，唔睇 tab，用耳搵；再搬去另一個 key。','兩個 key 都彈到'],['節奏掃弦變化','5 分鐘','同一組 chord，每 4 小節換一種掃法，節拍器 80。','換掃法唔甩拍']],
+'鋼琴':[['八度旋律','5 分鐘','熟歌副歌，右手八度，速度 60 起。','手腕全程唔緊'],['結尾跑句','5 分鐘','pentatonic 上行，3 個一組。C、F、G。','連續 3 次乾淨'],['左手 shell','5 分鐘','ii–V–I 行 C、F、B♭。','唔望左手']],
+'唱歌 / A cappella':[['口讀唱名','5 分鐘','自己份排練譜，空白版，唔唱音高，節拍器 50。','全頁唔停'],['開口 vowel','5 分鐘','對鏡唱 a-e-i-o-u，每個停 4 拍，下顎放鬆放低。再跟 lead 錄音抄口形。','錄片見到口形一致'],['守住自己行','8 分鐘','播其他聲部大聲、自己行細聲，照唱。','唔會被拉走']],
+'聽力':[['扒 chord','10 分鐘','隨機一首廣東歌，一次過寫級數，再對。','副歌全中'],['聽 bass 行','5 分鐘','只唱首歌嘅 bass，用唱名。','slash chord 聽得出']],
+'節奏':[['2、4 拍點','5 分鐘','節拍器當 2 同 4，彈或唱。','1 分鐘唔反拍'],['切分口數','5 分鐘','口數 1-e-and-a，拍手打指定嗰格。','四個位置都準']],
+'創作':[['限時動機','10 分鐘','3 粒音寫 4 句，每句只改節奏或尾音，錄低。','聽返有一句想留'],['重配和聲','10 分鐘','熟歌 8 小節換 2 個 chord（試 iv、secondary dominant）。','唱原旋律唔撞']]};
+$('#lib').innerHTML=Object.entries(LIB).map(([g,l])=>`<h2>${g}</h2>`+l.map(([t,m,d,c])=>`<div class="card"><h3>${t} <span class="muted">${m}</span></h3><p>${d}</p><p class="muted">過關：${c}</p></div>`).join('')).join('');
+
+/* log: db when available, this browser otherwise */
+let DB=null,logs=store.get('logs',[]);
+function renderLog(){logs.sort((a,b)=>String(b.date).localeCompare(a.date)||b.ts-a.ts);
+  const last=logs.find(l=>l.area==='結他 solo'),gap=last?Math.floor((Date.now()-new Date(last.date))/864e5):null;
+  $('#llist').innerHTML=(gap>7?`<p style="color:var(--bad)"><b>結他 solo 已經 ${gap} 日冇紀錄。</b></p>`:'')+(logs.length?logs.map(l=>`<div class="card"><h3>${esc(l.date)}　${esc(l.area)}</h3><p>${esc(l.what)}</p><p class="muted">${esc(l.found)}</p><button data-del="${esc(l.id)}">刪除</button></div>`).join(''):'<p class="muted">仲未有紀錄。第一次練完就喺上面寫一條。</p>');
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{if(b.textContent!=='再撳一次刪除'){b.textContent='再撳一次刪除';return}const id=b.dataset.del;
+    try{if(DB)await DB.doc('log/'+id).delete();logs=logs.filter(l=>l.id!==id);store.set('logs',logs);renderLog()}catch(e){$('#lmsg').textContent='刪除唔到，再試。'}})}
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+$('#ld').value=today();
+$('#lsave').onclick=async()=>{const what=$('#lw').value.trim(),found=$('#lf').value.trim();if(!what){$('#lmsg').textContent='寫低練咗咩先。';return}
+  const e={id:'l'+Date.now(),ts:Date.now(),date:$('#ld').value||today(),area:$('#la').value,what,found};
+  $('#lw').value=$('#lf').value='';$('#lmsg').textContent=await addLog(e)};
+async function addLog(e){logs.push(e);store.set('logs',logs);renderLog();try{if(DB){e.synced=true;await DB.doc('log/'+e.id).set(e);store.set('logs',logs);return '已儲存，Claude 都睇到。'}return '只儲存喺呢部機。'}catch(x){e.synced=false;store.set('logs',logs);return '雲端儲存唔到，暫時只喺呢部機。'}}
+$('#lcopy').onclick=async()=>{const t=logs.slice(0,7).map(l=>`${l.date}｜${l.area}｜${l.what}｜${l.found}`).join('\n');try{await navigator.clipboard.writeText(t);$('#lmsg').textContent='已複製。'}catch(e){$('#lmsg').textContent=t||'冇紀錄。'}};
+(async()=>{try{for(let i=0;i<50&&!window.claude;i++)await new Promise(r=>setTimeout(r,100));DB=window.claude?await window.claude.use('db'):null;if(!DB)return;
+  DB.collection('log').onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;const remote=s.docs.map(d=>({...d.data(),id:d.id})),ids=new Set(remote.map(r=>r.id)),pend=logs.filter(l=>!ids.has(l.id)&&!l.synced);
+    pend.forEach(l=>{l.synced=true;DB.doc('log/'+l.id).set(l).catch(()=>{l.synced=false})});logs=remote.concat(pend);store.set('logs',logs);renderLog()},()=>{})}catch(e){}})();
+
+/* tabs */
+const TABS={today:'今日',neck:'指板',solfa:'唱名',all:'工具庫',log:'紀錄'};
+$('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}">${v}</button>`).join('');
+let shown='';
+function show(){const h=location.hash.slice(1),v=TABS[h]?h:'today';if(v===shown)return;shown=v;
+  stopAll();stopDrone();stopMet();Object.keys(TABS).forEach(k=>$('#v-'+k).hidden=k!==v);$$('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===v));if(v==='neck')drawNeck()}
+$$('[data-tab]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab;show()});
+window.addEventListener('hashchange',show);
+$('#key').value=NK.k;setMode('scale');renderToday();renderLog();show();
+</script>
+</body>
+</html>
